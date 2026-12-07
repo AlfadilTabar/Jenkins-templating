@@ -1,0 +1,78 @@
+# RFP – DevOps Implementation
+
+## 1. Introduction and purpose
+
+Arab National Bank (ANB) invites qualified service providers to submit proposals to implement DevOps for its applications. In this RFP, DevOps means two things only: automating application deployment and scanning application packages.
+
+ANB will select one service provider to deliver this for all applications in scope.
+
+## 2. Objective
+
+- Deploy every application in scope through an automated pipeline, with no manual steps beyond approvals.
+- Scan every application package before deployment, and stop packages that fail ANB's policy.
+- Deploy the same tested package to every environment.
+- Leave ANB's teams able to run and maintain the pipelines without the service provider.
+
+## 3. Scope of work
+
+For each application in scope, the service provider will:
+
+1. **Assess** the application's current deployment method, environments and package sources.
+2. **Store** the application's packages and deployment scripts in ANB's repositories.
+3. **Automate deployment** with a pipeline built from ANB's templates, covering install, upgrade, configuration and rollback in each environment.
+4. **Add package scanning** to the pipeline, with ANB's policy enforced as a gate before deployment.
+5. **Connect** the pipeline to ANB's change approval process.
+6. **Specify vendor work.** Where the application's vendor must deliver or change something, the service provider writes the requirement. ANB raises it with the vendor as a business requirement (BR) or change request (CR). The service provider does not deal with vendors directly.
+7. **Hand over** with documentation and training for ANB's teams.
+
+Anything other than application deployment automation and package scanning is out of scope.
+
+## 4. Technical requirements
+
+Bidders must state Comply, Partially comply or Not comply for each requirement.
+
+| # | Requirement |
+| --- | --- |
+| T1 | Use ANB's existing DevOps tools: GitLab and Jenkins for pipelines, Nexus Repository for packages, and Nexus IQ for package scanning. Any new tool needs ANB's written approval. |
+| T2 | Build pipelines from ANB's shared templates, so all applications deploy the same way. |
+| T3 | Build each package once, version it, and promote the same package through every environment. |
+| T4 | Fetch all packages and dependencies through Nexus Repository. No direct downloads from the internet. |
+| T5 | Support automated rollback to the previous version. |
+| T6 | Scan every package with Nexus IQ before deployment. Fail the pipeline when a package breaks ANB's policy, unless ANB has approved an exception. |
+| T7 | Keep no credentials in code or pipeline settings. Use ANB's approved secrets store. |
+| T8 | Keep all pipeline code, scripts and documentation in ANB's GitLab. All of it belongs to ANB. |
+| T9 | Follow ANB's information security, access control and change management policies. |
+
+## 5. Implementation requirements
+
+**Delivery approach.** Start with a pilot on applications chosen by ANB, then onboard the remaining applications in waves. A wave starts only after ANB accepts the previous one. Implementation must not stop or delay any planned release.
+
+**Vendor work.** For each BR or CR, the service provider gives ANB a complete requirement: what is needed, why, acceptance criteria and the date needed. ANB raises and tracks it with the vendor. The service provider then integrates what the vendor delivers into the pipeline.
+
+**Acceptance for each application**
+
+- [ ] Pipeline deploys to every environment with no manual steps beyond approvals
+- [ ] Rollback tested successfully
+- [ ] Package scanning runs as a gate, with no open policy violations that lack an ANB exception
+- [ ] At least one production release delivered through the pipeline
+- [ ] Documentation complete and handover signed off by ANB
+
+**Team.** Bidders must name the project manager, lead engineer and engineers, with CVs. They work on site at ANB and cannot be replaced without ANB's approval.
+
+**Reporting.** The service provider sends a weekly status report for each application, including the status of any vendor BRs or CRs.
+
+## 6. Evaluation criteria
+
+Proposals are scored 70% technical and 30% commercial. Only proposals with a technical score of at least [70] out of 100 have their commercial proposal opened.
+
+| Technical criterion | Weight |
+| --- | --- |
+| Implementation approach and reusable pipeline templates | 30% |
+| Experience in deployment automation and package scanning, preferably in banks | 25% |
+| Team and key personnel | 20% |
+| Delivery plan for the pilot and waves | 15% |
+| Knowledge transfer and handover | 10% |
+
+Commercial score = (lowest valid price ÷ bidder's price) × 100.
+
+ANB is not obliged to accept the lowest-priced proposal or any proposal.
