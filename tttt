@@ -1,0 +1,172 @@
+**REQUEST FOR PROPOSALS**
+
+# DevOps Standards and Deployment Automation
+
+[Organization name] invites proposals from one implementation partner to implement and enhance DevOps standards and onboard selected projects to deployment automation. The portfolio comprises more than 100 applications, approximately 95% of which are vendor products. The organization selects the projects and owns the standards and toolchain.
+
+## 1. Purpose
+
+The partner will configure reusable automation, apply it to each selected project and demonstrate that it meets the approved DevOps standards. Where onboarding requires an input or change from a service provider or product vendor, the partner will specify the technical requirement in writing and submit it to the organization.
+
+The organization is the sole point of contact for its service providers and other vendors. It owns all provider correspondence, change requests (CRs), approvals, follow-up and commercial arrangements.
+
+### Submission details
+
+| Item | Procurement details |
+| --- | --- |
+| Issuing organization and RFP reference | [Organization name] / [RFP reference] |
+| Issue date | [Date] |
+| Clarification deadline and contact | [Date and time, Riyadh time] / [Procurement email] |
+| Clarification responses issued | [Date] |
+| Proposal deadline | [Date and time, Riyadh time] |
+| Submission channel | [Procurement portal or submission email] |
+| Required bid validity | [Number of calendar days from proposal deadline] |
+
+### Bid basis
+
+Submit separate technical and commercial proposals in English. Quote a fixed fee for the three-project pilot in section 7 and unit prices for further onboarding. The portfolio size is a planning estimate. Additional work requires a written order.
+
+## 2. Objectives
+
+The organization will assess the pilot against the following delivery objectives. For each project, identify the applicable requirements and agree the acceptance evidence with the internal owner before configuring the workflow.
+
+| Delivery objective | Evidence of completion |
+| --- | --- |
+| Apply existing standards | Trace each applicable DevOps requirement to a shared template, a project configuration or an approved exception. |
+| Improve the standards | Document gaps, propose changes and demonstrate each approved enhancement in a tested, version-controlled implementation. |
+| Onboard selected projects | Demonstrate an identified release and a failed-check scenario in nonproduction for each pilot project. Record the outcome against its onboarding checklist. |
+| Enable internal operation | An internal operator repeats the deployment using the delivered instructions and can locate the logs, approvals and recovery guidance. |
+
+## 3. Business objectives
+
+The organization seeks the following operational outcomes. For the pilot, agree the baseline and data source with each project owner and report the observed result at handover.
+
+| Business objective | How the organization will measure it |
+| --- | --- |
+| Reduce manual release effort | Compare the number of manual steps and hands-on operator time for the same release scenario before and after onboarding. Identify any steps reserved for a provider. |
+| Improve release reliability | Record failed deployments and recovery time where comparable release history exists. Report nonproduction recovery-test results separately from production outcomes. |
+| Improve auditability | For each accepted workflow, verify that an internal reviewer can trace the deployed version to the approved change, execution record and verification result. |
+| Scale onboarding with existing staff | Record which templates were reused and whether an internal operator completed the handover demonstration without partner intervention. |
+
+## 4. Scope of work
+
+The partner will assess and implement the approved DevOps standards, enhance them with internal approval, and configure, test and hand over deployment automation for the projects authorized by the organization. The following division of responsibilities applies to the pilot and each rollout order.
+
+| Activity | Implementation partner | Organization |
+| --- | --- | --- |
+| DevOps standards | Implement the current baseline. Document gaps and proposed enhancements. Implement approved changes in the standards and shared templates. | Provide the applicable standards and tool access. Decide on enhancements and exceptions. Own the approved versions. |
+| Project onboarding | Configure and test deployment automation for each assigned project. Deliver editable assets and evidence. | Select projects, assign owners, supply inputs and confirm project acceptance. |
+| Provider inputs and CRs | Write the technical requirement and acceptance check. Submit it to the designated internal owner and answer technical questions through that owner. | Contact providers, raise and track CRs, obtain decisions, approve costs and relay responses or deliverables to the partner. |
+| Dependency resolution | Record the affected onboarding step. Validate the input supplied by the organization and document the result. | Own provider follow-up and escalation. Decide on rescheduling, workarounds and changes to project scope. |
+| Production and operations | Deliver the configured workflow, verification results and operating instructions to the internal team. | Authorize and operate production releases, control access and maintain provider relationships. |
+
+### What the partner must provide for a CR
+
+For each dependency, identify the project and environment, the affected DevOps standard or deployment step, the exact action or artifact required, technical constraints, how to verify completion and the impact if the input is delayed. Send the requirement to the organization with a reference that can be linked to its CR.
+
+**Example.** A packaged Windows installer requires an unattended installation option. The partner specifies the required command behavior, exit codes and test case. The organization asks the product vendor for its supported procedure. Once the organization supplies the response, the partner tests it and records the outcome.
+
+## 5. Technical requirements
+
+For each project, the partner must show how the deployment workflow satisfies the applicable requirements below. Record any platform or product restriction, proposed alternative and decision required from the internal owner.
+
+| ID | Technical requirement | Evidence |
+| --- | --- | --- |
+| T1 | Integrate with the organization’s existing toolchain as applicable. Store editable pipeline definitions, templates and configuration in organization-controlled repositories. | Repository path, template version and mapping to the project workflow. |
+| T2 | Identify the source revision, vendor package or image used for the release. Promote the identified artifact across agreed targets and manage environment configuration separately. | Release record linking the source or supplied package, artifact identifier and target configuration. |
+| T3 | Use approved service accounts and secret stores. Apply least privilege and the organization’s approval controls to production-target configuration. | Access mapping and a nonproduction test showing that an unauthorized action is blocked and secrets are masked. |
+| T4 | Implement the applicable pre-deployment checks, post-deployment service checks and failure handling. Use the recovery procedure approved for the application and its data. | One successful run and one controlled failure-path test, with the recorded stop or recovery decision. |
+| T5 | Capture the actor, release version, change reference, execution result and verification evidence in organization-controlled systems. | A sample deployment record that an internal reviewer can trace end to end. |
+| T6 | Support approved manual checkpoints for proprietary steps. Specify the required input, evidence and condition for resuming the workflow. | A tested checkpoint or an open dependency with a written requirement for the internal owner. |
+
+## 6. Implementation requirements
+
+Use the organization’s existing delivery tools, including GitLab, Jenkins, Argo CD, Nexus and OpenShift, as applicable to each project. The organization will identify the governing versions of the DevOps standards. Bidders should state what standards documentation, access and sample projects they need to start.
+
+| ID | Required work | Deliverable |
+| --- | --- | --- |
+| S1 | Map applicable DevOps requirements to the current deployment process and identify where implementation is missing or inconsistent. | A baseline register linking each requirement to a project, control or reusable template. |
+| S2 | Propose specific enhancements. Show the existing wording or behavior, proposed change, rationale, affected projects and migration impact. | A change log with the organization’s decision for each proposal and the resulting standards version. |
+| S3 | Implement approved standards and enhancements in the organization’s repositories. Test shared changes against a representative existing workflow where available. | Versioned standards, reusable pipeline components and test results linked to approved changes. |
+| O1 | Map the selected project’s package or source, target environment, existing process and required inputs. Identify prerequisites the organization must obtain. | An onboarding record with scope, prerequisites, responsibility for each input and applicable DevOps requirements. |
+| O2 | Configure the deployment workflow using approved templates. Implement applicable controls for artifacts, configuration, secrets, approvals, verification and failure handling. | An editable project pipeline, configuration and links to the shared components and standards it uses. |
+| O3 | Run the workflow in the agreed test environment. Demonstrate a successful deployment and the behavior required by DevOps standards when a check fails. | Execution records, issues and retest results, plus instructions an internal operator can use to repeat the deployment. |
+
+### Projects with restricted automation
+
+When a deployment step depends on a proprietary action, document exactly where automation must pause, what completion evidence is needed and how execution resumes. Submit the requirement to the organization. The organization decides whether to obtain the input, approve a manual checkpoint or defer the affected step.
+
+## 7. Pilot, rollout and acceptance
+
+Use the following three projects as the common pilot pricing basis. Assume one nonproduction environment per project, access to the existing toolchain, and an internal project owner. Identify other assumptions explicitly.
+
+| Pilot project | Onboarding demonstration |
+| --- | --- |
+| OpenShift application | Deploy a versioned image using an approved template and verify application health. |
+| Windows packaged product | Apply the supported installation procedure supplied by the organization. Document any further provider input needed and test the agreed checkpoint. |
+| Database-dependent application | Sequence the approved schema and application steps and verify compatibility and failure handling in nonproduction. |
+
+### Acceptance record
+
+| Item | Acceptance evidence and decision owner |
+| --- | --- |
+| DevOps standards baseline | The internal DevOps owner reviews the mapping between applicable DevOps requirements, shared templates and project-level implementation evidence. |
+| Enhancement delivery | For each approved enhancement, the internal DevOps owner verifies the revised standard, implementation and test result. Unapproved proposals remain in the decision log. |
+| Project onboarding | An internal operator uses the delivered instructions to deploy the identified version. Record the pipeline run, verification checks and failure-path test. The internal project owner signs off the onboarding result. |
+| Provider dependency | The internal owner checks that any requirement is complete enough to submit to the provider. A submitted requirement closes the specification task only. Any untested automation remains open or is covered by a recorded exception approved by the organization. |
+
+### Rollout orders
+
+After the pilot, the organization may authorize additional projects individually or in waves. Each order identifies the projects, applicable standards, dependencies, acceptance evidence and price. The partner reports onboarding progress and outstanding technical requirements to the internal owner. The organization schedules production changes.
+
+## 8. Commercial response schedule
+
+Quote your own implementation and onboarding services in Saudi riyals (SAR), with tax shown separately. The organization handles all product-vendor and service-provider charges directly. Describe external prerequisites in the assumptions register and identify the internal owner who must obtain them.
+
+| Line | Item | Qty.¹ | Unit price (SAR) | Extended (SAR) |
+| --- | --- | --- | --- | --- |
+| P1 | Pilot DevOps standards mapping, agreed enhancements, reusable templates and tests | 1 | [enter] | [enter] |
+| P2 | OpenShift project onboarding and handover | 1 | [enter] | [enter] |
+| P3 | Windows project onboarding and handover | 1 | [enter] | [enter] |
+| P4 | Database-dependent project onboarding and handover | 1 | [enter] | [enter] |
+| R1 | Additional standard project onboarding | 4 | [enter] | [enter] |
+| R2 | Additional complex project onboarding | 2 | [enter] | [enter] |
+
+¹ Common evaluation quantities only. Show the fixed pilot subtotal (P1–P4), rollout subtotal (R1–R2), combined pre-tax total, applicable taxes and total including taxes.
+
+### What each price covers
+
+For P1, state the number and complexity of enhancements included in the fixed fee and identify any assumptions about the current DevOps standards. Include the effort to prepare written provider requirements, validate inputs supplied by the organization, test the automation and hand it over in the applicable project line.
+
+Price R1 for one component using an existing pattern in one nonproduction environment and one production target, with no schema change. Price R2 for two linked components, a schema change and one provider dependency across the same environments. Include configuration for the production target and a nonproduction demonstration. The organization owns production execution.
+
+### Changes to the agreed scope
+
+Identify any prerequisite that could change your price or sequence. Explain the effort and schedule impact to the organization and obtain written approval before undertaking additional implementation work. Propose payment milestones tied to accepted standards deliverables and project onboarding.
+
+## 9. Proposal contents
+
+### Technical response
+
+**1. Standards approach.** Explain how you will map, implement and enhance DevOps standards. Provide a sample mapping from a requirement to a reusable template and its test evidence.
+
+**2. Onboarding approach.** Describe the workflow for each pilot project, including inputs, configuration, verification and handover. Provide a sample written technical requirement suitable for the organization to use in a provider CR.
+
+**3. Delivery team and plan.** Name the implementation lead and engineers, their availability, relevant experience, internal access needs and assumptions about turnaround for customer-supplied inputs. Show how projects can proceed when one is waiting for a provider response.
+
+**4. Compliance and assumptions.** For T1–T6, S1–S3 and O1–O3, state coverage, delivery method, evidence, dependencies and exceptions. Identify the approved DevOps baseline and any enhancement assumptions on which your price depends, or flag where clarification is needed.
+
+### Commercial response
+
+Complete section 8. State bid validity and identify all charges included in the evaluated total. Specify any proposed variation to the sample onboarding units so procurement can compare offers on the same basis.
+
+## 10. Evaluation criteria
+
+| Criterion | Weight | What the organization will assess |
+| --- | --- | --- |
+| DevOps standards implementation and enhancement | 30% | Coverage of T1–T6, traceability, quality of proposed improvements, shared template design and testing. |
+| Project onboarding and acceptance | 30% | Feasibility across the three pilot cases, evidence of working automation and usability by internal operators. |
+| Delivery team and plan | 15% | Relevant engineering experience, capacity and quality of the written technical inputs for the organization. |
+| Evaluated price | 25% | Comparable pre-tax total for the scenario in section 8. |
+
+Technical criteria are rated from 0 (no evidence) to 5 (fully meets the criterion with credible evidence). Each rating earns its proportion of the criterion weight. Price points equal 25 times the lowest comparable eligible price divided by the bidder’s price. Eligible bids must cover all three pilot cases, observe the responsibility split in section 4 and provide a comparable price.
