@@ -1,0 +1,3 @@
+docker exec -w /opt/drupal drupal-web-11 vendor/bin/drush updatedb -y
+docker exec -w /opt/drupal drupal-web-11 vendor/bin/drush cache:rebuild
+docker exec -w /opt/drupal drupal-web-11 vendor/bin/drush updatedb:status
