@@ -1,0 +1,435 @@
+# workspace-ldap.yaml
+#
+# Apply in the developer's OpenShift project:
+#   oc -n opencode-dev01 apply -f workspace-ldap.yaml
+#   oc -n opencode-dev01 rollout status deployment/opencode
+#   oc -n opencode-dev01 get route opencode
+#
+# Prerequisites:
+#   - Both container images are available in your internal registry.
+#   - The project has a default StorageClass or you set storageClassName below.
+#   - The pod can reach the AD domain controller, GitLab, and vLLM.
+#   - The ingress controller uses the openshift-ingress namespace.
+#
+# Keep a copy containing real Secret values out of source control.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-config
+data:
+  # Existing Qwen/vLLM server on your GPU host.
+  VLLM_BASE_URL: "http://gpu-server.internal:8000/v1"
+  QWEN_MODEL_ID: "qwen"
+
+  # Git repository to clone into the workspace on first startup.
+  GIT_URL: "https://gitlab.internal/team/node-app.git"
+
+  # Corporate Microsoft Active Directory.
+  # Use the domain controller DNS name covered by its LDAPS certificate.
+  LDAP_URL: "ldaps://dc01.corp.example.com:636/DC=corp,DC=example,DC=com?userPrincipalName?sub?(objectClass=user)"
+
+  # Read-only service account used to search AD for the user.
+  LDAP_BIND_DN: "CN=svc-opencode,OU=Service Accounts,DC=corp,DC=example,DC=com"
+
+  # Only this AD user is authorized for this workspace.
+  WORKSPACE_UPN: "developer01@corp.example.com"
+
+  opencode.json: |
+    {
+      "model": "internal/qwen",
+      "providers": {
+        "internal": {
+          "package": "@opencode/ai/providers/openai-compatible",
+          "settings": {
+            "baseURL": "{env:VLLM_BASE_URL}",
+            "apiKey": "{env:VLLM_API_KEY}"
+          },
+          "models": {
+            "qwen": {
+              "modelID": "{env:QWEN_MODEL_ID}",
+              "capabilities": {
+                "tools": true,
+                "input": ["text"],
+                "output": ["text"]
+              },
+              "limit": {
+                "context": 65536,
+                "output": 8192
+              }
+            }
+          }
+        }
+      }
+    }
+
+---
+# Corporate CA certificate chain used to verify the AD domain controller.
+# Replace the entire example PEM block. Include intermediate CAs as needed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-ldap-ca
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    REPLACE_WITH_YOUR_CORPORATE_CA_CERTIFICATE
+    -----END CERTIFICATE-----
+
+---
+# Password for LDAP_BIND_DN. Developers enter their own passwords at login.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opencode-ldap-bind
+type: Opaque
+stringData:
+  password: "REPLACE_WITH_AD_SEARCH_ACCOUNT_PASSWORD"
+
+---
+# OPENCODE_PASSWORD is an internal credential shared by the gateway and
+# OpenCode. Generate a separate random value for each developer workspace.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opencode-auth
+type: Opaque
+stringData:
+  OPENCODE_PASSWORD: "REPLACE_WITH_RANDOM_WORKSPACE_PASSWORD"
+  VLLM_API_KEY: "REPLACE_WITH_YOUR_VLLM_API_KEY"
+
+---
+# GitLab deploy token with read_repository access for the initial checkout.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opencode-git
+type: Opaque
+stringData:
+  username: "REPLACE_WITH_GITLAB_DEPLOY_TOKEN_USERNAME"
+  token: "REPLACE_WITH_GITLAB_DEPLOY_TOKEN"
+
+---
+# Persists the Git checkout, code changes, and OpenCode sessions.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencode-storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # storageClassName: your-storage-class
+  resources:
+    requests:
+      storage: 20Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencode
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: opencode
+  template:
+    metadata:
+      labels:
+        app: opencode
+    spec:
+      automountServiceAccountToken: false
+
+      nodeSelector:
+        kubernetes.io/arch: amd64
+
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+      # If your internal registry requires a pull secret, uncomment:
+      # imagePullSecrets:
+      #   - name: internal-registry-pull-secret
+
+      initContainers:
+        - name: checkout
+          image: registry.internal.example/dev/opencode-workspace:ldap1
+          command: ["/bin/bash", "-euc"]
+          args:
+            - |
+              mkdir -p /store/sessions
+
+              if test -d /store/repo/.git; then
+                existing_url=$(git -C /store/repo remote get-url origin)
+                if test "$existing_url" != "$GIT_URL"; then
+                  echo "This workspace PVC already contains a different repository." >&2
+                  exit 1
+                fi
+                exit 0
+              fi
+
+              tmp=$(mktemp -d /store/checkout.XXXXXX)
+              trap 'rm -rf "$tmp"' EXIT
+
+              cat > "$tmp/askpass" <<'ASK'
+              #!/bin/sh
+              case "$1" in
+                *Username*) cat /git-auth/username ;;
+                *Password*) cat /git-auth/token ;;
+                *) exit 1 ;;
+              esac
+              ASK
+
+              chmod 700 "$tmp/askpass"
+              GIT_ASKPASS="$tmp/askpass" GIT_TERMINAL_PROMPT=0 \
+                git clone "$GIT_URL" "$tmp/repo"
+
+              mv -T "$tmp/repo" /store/repo
+
+          env:
+            - name: GIT_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: GIT_URL
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: store
+              mountPath: /store
+            - name: git-auth
+              mountPath: /git-auth
+              readOnly: true
+
+      containers:
+        # OpenCode and the language build tools.
+        # Port 4096 is bound to loopback inside this pod.
+        - name: opencode
+          image: registry.internal.example/dev/opencode-workspace:ldap1
+          workingDir: /workspace
+          command: ["/usr/local/bin/dev-run"]
+          args:
+            - opencode
+            - serve
+            - --hostname
+            - "127.0.0.1"
+            - --port
+            - "4096"
+
+          env:
+            - name: JAVA_MAJOR
+              value: "21"
+
+            # Set this to the Node.js major used by your application.
+            - name: NODE_MAJOR
+              value: "26"
+
+            - name: VLLM_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: VLLM_BASE_URL
+
+            - name: QWEN_MODEL_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: QWEN_MODEL_ID
+
+            - name: VLLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-auth
+                  key: VLLM_API_KEY
+
+            - name: OPENCODE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-auth
+                  key: OPENCODE_PASSWORD
+
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  curl -fsS -o /dev/null \
+                    -u "opencode:$OPENCODE_PASSWORD" \
+                    http://127.0.0.1:4096/api/info
+            periodSeconds: 15
+            timeoutSeconds: 5
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: store
+              mountPath: /workspace
+              subPath: repo
+
+            - name: store
+              mountPath: /home/dev/.local/share/opencode
+              subPath: sessions
+
+            - name: config
+              mountPath: /home/dev/.config/opencode/opencode.json
+              subPath: opencode.json
+              readOnly: true
+
+        # This gateway authenticates the browser user directly against AD.
+        # Its image contains the Apache LDAP and reverse-proxy configuration.
+        - name: ldap-gateway
+          image: registry.internal.example/dev/opencode-ldap-gateway:1
+
+          ports:
+            - name: ldap-https
+              containerPort: 8443
+              protocol: TCP
+
+          env:
+            - name: LDAP_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: LDAP_URL
+
+            - name: LDAP_BIND_DN
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: LDAP_BIND_DN
+
+            - name: WORKSPACE_UPN
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-config
+                  key: WORKSPACE_UPN
+
+            - name: OPENCODE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-auth
+                  key: OPENCODE_PASSWORD
+
+          readinessProbe:
+            tcpSocket:
+              port: ldap-https
+            periodSeconds: 10
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+
+            - name: ldap-ca
+              mountPath: /ldap-ca
+              readOnly: true
+
+            - name: ldap-bind
+              mountPath: /ldap-bind
+              readOnly: true
+
+      volumes:
+        - name: store
+          persistentVolumeClaim:
+            claimName: opencode-storage
+
+        - name: config
+          configMap:
+            name: opencode-config
+
+        - name: git-auth
+          secret:
+            secretName: opencode-git
+
+        - name: tls
+          secret:
+            secretName: opencode-serving-tls
+
+        - name: ldap-ca
+          configMap:
+            name: opencode-ldap-ca
+
+        - name: ldap-bind
+          secret:
+            secretName: opencode-ldap-bind
+
+---
+# OpenShift generates opencode-serving-tls for the gateway using this annotation.
+apiVersion: v1
+kind: Service
+metadata:
+  name: opencode
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: opencode-serving-tls
+spec:
+  type: ClusterIP
+  selector:
+    app: opencode
+  ports:
+    - name: https
+      port: 8443
+      targetPort: ldap-https
+      protocol: TCP
+
+---
+# The router forwards HTTPS traffic to the LDAP gateway.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: opencode
+spec:
+  # Uncomment to use an explicit internal hostname:
+  # host: opencode-dev01.apps.corp.example.com
+  to:
+    kind: Service
+    name: opencode
+  port:
+    targetPort: https
+  tls:
+    termination: reencrypt
+    insecureEdgeTerminationPolicy: Redirect
+
+---
+# Allow ingress from the OpenShift router to the gateway port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opencode-router-only
+spec:
+  podSelector:
+    matchLabels:
+      app: opencode
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-ingress
+      ports:
+        - protocol: TCP
+          port: 8443
