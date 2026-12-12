@@ -1,0 +1,31 @@
+read -rsp 'vLLM API key: ' VLLM_API_KEY; echo
+
+curl -sS http://127.0.0.1:8000/v1/chat/completions \
+  -H "Authorization: Bearer $VLLM_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "qwen",
+    "messages": [
+      {"role": "user", "content": "Call list_files now with path /workspace."}
+    ],
+    "tools": [{
+      "type": "function",
+      "function": {
+        "name": "list_files",
+        "description": "List files in a directory",
+        "parameters": {
+          "type": "object",
+          "properties": {"path": {"type": "string"}},
+          "required": ["path"]
+        }
+      }
+    }],
+    "tool_choice": "auto",
+    "temperature": 0,
+    "max_tokens": 1024,
+    "stream": false
+  }' | jq 'if .error then .error else .choices[0] | {
+    finish_reason,
+    tool_calls: .message.tool_calls,
+    content: .message.content
+  } end'
