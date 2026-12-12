@@ -1,0 +1,221 @@
+# Migrate a Node.js application to Java with Maven using OpenCode
+
+Create the following four files relative to the root of your Node.js repository, where `package.json` is located.
+
+## File 1 — `.opencode/commands/migrate-node-java.md`
+
+**Purpose:** Defines the `/migrate-node-java` command that coordinates the migration.
+
+**Content:**
+
+```markdown
+---
+description: Rewrite the current Node.js application in Java with Maven and verify its behavior.
+agent: build
+---
+
+# Migrate Node.js to Java with Maven
+
+Apply these project-specific requirements:
+
+$ARGUMENTS
+
+Use the filesystem, editing and shell tools to perform the migration.
+Begin by reading the actual package.json and inspecting the repository.
+
+## Workflow
+
+1. Load the `inventory-node` skill. Identify how the application runs, execute
+   its baseline tests and build an inventory of its observable behaviors.
+2. Load the `port-to-maven` skill. Create the Java Maven project and implement
+   one complete behavior at a time.
+3. After each behavior, load `verify-parity`. Run equivalent inputs against
+   Node.js and Java, compare results, and fix differences.
+4. Continue until every behavior has a recorded outcome. Run the final Maven
+   build and exercise the packaged artifact.
+
+If a skill cannot be loaded by name, read its instructions directly from
+`.opencode/skills/<skill-name>/SKILL.md`.
+
+## Working rules
+
+- Keep the existing Node.js application runnable.
+- Put the Java implementation in `java-app/` unless the user specifies another
+  directory. Inspect existing work there before editing.
+- Use `migration/` for comparison fixtures, the test harness and progress.
+- Maintain `migration/status.md` with the source revision, relevant local
+  changes, toolchain, behavior IDs, verification results, blockers and next action.
+- On a resumed session, read the status file and inspect the current Git diff
+  before continuing.
+- Use internal dependency mirrors and disposable test resources.
+- Continue independent work when one behavior is blocked. Ask the user when
+  a decision materially changes the application contract or migration scope.
+- Finish with the artifact path, exact build and run commands, verified
+  behaviors, unresolved differences and tests that could not run.
+```
+
+## File 2 — `.opencode/skills/inventory-node/SKILL.md`
+
+**Purpose:** Establishes what the Node.js application does and captures examples the Java implementation must reproduce.
+
+**Content:**
+
+```markdown
+---
+name: inventory-node
+description: Discover a Node.js application's entry points and capture its behavior before a Java migration.
+---
+
+# Establish the Node.js baseline
+
+1. Read package.json, lockfiles, workspace declarations, startup scripts,
+   configuration, CI and existing tests. Identify the required Node.js
+   version, package manager, start command and test command.
+
+2. Trace each entry point through its registration, middleware, business logic
+   and external dependencies. Include HTTP routes, scheduled jobs, queue
+   consumers, event producers, CLI commands and public library exports where
+   applicable. In a monorepo, identify which packages belong to the selected app.
+
+3. Run the existing tests using the project's own commands. Record test counts,
+   failures and any prerequisites that prevent execution.
+
+4. Create a behavior inventory in `migration/status.md`. Use these columns:
+
+   | ID | Entry point and source path | Input | Expected output or side effect | Failure case | Fixture | Java counterpart | Status |
+   |---|---|---|---|---|---|---|---|
+
+5. Capture sanitized fixtures for a successful request, invalid input and a
+   relevant boundary case. For HTTP, record status, meaningful headers and
+   body. For a worker, record the emitted event, acknowledgement and retry
+   behavior. For a CLI, record exit status, stdout and stderr.
+
+6. Use disposable test data. Record environment variable names without secret
+   values. Keep customer payloads and credentials out of migration artifacts.
+
+7. If the original application cannot run, record the exact missing dependency,
+   fixture or service. Mark expectations inferred from source as `inferred`
+   until they can be verified by execution.
+```
+
+## File 3 — `.opencode/skills/port-to-maven/SKILL.md`
+
+**Purpose:** Implements the Java 21 Maven application one behavior at a time.
+
+**Content:**
+
+```markdown
+---
+name: port-to-maven
+description: Implement characterized Node.js behavior in a Java Maven project and produce a runnable artifact.
+---
+
+# Implement the Java application
+
+1. Read `migration/status.md` and select the next unfinished behavior.
+   Follow explicit requirements for Java version, framework and target path.
+   Default to Java 21, Maven and `java-app/`.
+
+2. Reuse the organization's existing Maven parent, BOM, package conventions
+   and approved libraries when available. Use the configured Nexus mirror.
+   Use Maven offline mode only when required dependencies and plugins are cached.
+
+3. Preserve the application's invocation model. An HTTP service must expose
+   its existing routes. A worker must consume and acknowledge its existing
+   messages. A CLI must retain its arguments, output and exit codes. If the
+   repository includes browser-side code, identify the client/server boundary
+   before changing frontend behavior.
+
+4. Create or extend the following Maven structure:
+
+   - `java-app/pom.xml`
+   - `java-app/src/main/java/`
+   - `java-app/src/main/resources/`
+   - `java-app/src/test/java/`
+
+   Set the Java compiler release. Pin dependency and plugin versions through
+   the project parent, BOM or explicit versions.
+
+5. Implement one behavior through its real entry point, business logic and
+   I/O boundary. Preserve validation, authentication order, transactions,
+   retries, idempotency and externally observable errors where applicable.
+
+6. Check differences between JavaScript and Java that can change results:
+   missing properties versus null, numeric precision, date and time zones,
+   JSON serialization, asynchronous errors and operation ordering.
+
+7. Add executable Java tests for the behavior. Run the focused tests, use
+   `verify-parity`, and update the behavior's status with the result.
+   Continue with the next unfinished behavior.
+
+8. Produce an executable artifact for a service or CLI, or a consumable JAR
+   for a library. Record the exact artifact path and invocation.
+```
+
+## File 4 — `.opencode/skills/verify-parity/SKILL.md`
+
+**Purpose:** Verifies that Node.js and Java produce equivalent outcomes and that the packaged Java artifact works.
+
+**Content:**
+
+```markdown
+---
+name: verify-parity
+description: Compare Node.js and Java behavior using identical fixtures and verify the packaged Maven artifact.
+---
+
+# Verify behavioral parity
+
+1. Select a behavior ID from `migration/status.md`. Read its Node.js evidence,
+   fixture and Java implementation.
+
+2. Run the same fixture against both implementations using equivalent
+   configuration and separate disposable state. Stub external services at
+   the same boundary for both runs.
+
+3. Compare observable outcomes:
+
+   | Application behavior | Compare |
+   |---|---|
+   | HTTP endpoint | Status code, meaningful headers, body and side effects |
+   | Database operation | Rows written, values, transaction outcome and rollback |
+   | Messaging | Payload, routing key, ordering, acknowledgement and retries |
+   | CLI command | Exit status, stdout, stderr and generated files |
+   | Library function | Return value, public error behavior and side effects |
+
+4. Compare JSON by keys and values. Preserve missing versus null and
+   meaningful array order. Normalize generated IDs or timestamps only when
+   justified, preserving relationships between values.
+
+5. Record the fixture ID, commands, exit status and differences. Fix the Java
+   implementation and rerun. Change an expected outcome only when the source
+   evidence or a user-approved requirement supports the change.
+
+6. Before completion, run the original Node.js test suite, `mvn verify` from
+   `java-app/`, and the comparison suite. Record test counts, failures and skips.
+
+7. Start the packaged application with local test resources and exercise a
+   real entry point. For a library, run a minimal consumer against its JAR.
+   Clean up processes started by the test.
+
+8. Record verified behaviors, open differences and unexecuted tests
+   separately in `migration/status.md`. Include reproducible commands.
+```
+
+## Run the migration
+
+Start OpenCode from the repository root in your developer container. Enter this command inside OpenCode:
+
+```text
+/migrate-node-java Rewrite this application in Java 21 using Maven. Put the result in java-app/. Preserve the existing behavior and continue through implementation, comparison tests, and packaging.
+```
+
+The first visible action should be OpenCode reading `package.json`. If it prints literal `<tool_call>` text and stops, resolve the vLLM tool-calling issue before continuing.
+
+## Resume an interrupted migration
+
+Reopen OpenCode in the same checkout and enter:
+
+```text
+/migrate-node-java Resume from migration/status.md. Inspect the current files and Git diff, then continue with the next unfinished behavior.
+```
