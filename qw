@@ -1,0 +1,1 @@
+/aidlc Migrate this Node.js application to Java 21 using Maven. Inspect the repository and document its current behavior, dependencies, and test coverage. Propose a migration plan and acceptance criteria. Wait for my approval before changing application code. Put the Java implementation in java-app/ and keep the original Node.js application runnable.
