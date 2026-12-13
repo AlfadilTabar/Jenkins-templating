@@ -1,0 +1,224 @@
+# OpenCode v2 on OpenShift. Apply in a fresh workspace project.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opencode-basic-auth
+type: Opaque
+stringData:
+  OPENCODE_PASSWORD: "REPLACE_WITH_A_UNIQUE_WORKSPACE_PASSWORD"
+  VLLM_API_KEY: "REPLACE_WITH_YOUR_VLLM_KEY"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-basic-config
+data:
+  VLLM_BASE_URL: "http://gpu-server.internal:8000/v1"
+  QWEN_MODEL_ID: "qwen"
+
+  opencode.json: |
+    {
+      "model": "internal/qwen",
+      "providers": {
+        "internal": {
+          "package": "@opencode/ai/providers/openai-compatible",
+          "settings": {
+            "baseURL": "{env:VLLM_BASE_URL}",
+            "apiKey": "{env:VLLM_API_KEY}"
+          },
+          "models": {
+            "qwen": {
+              "modelID": "{env:QWEN_MODEL_ID}",
+              "capabilities": {
+                "tools": true,
+                "input": ["text"],
+                "output": ["text"]
+              },
+              "limit": {
+                "context": 65536,
+                "output": 8192
+              }
+            }
+          }
+        }
+      }
+    }
+
+---
+# Project files and Git checkouts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencode-basic-projects
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+
+---
+# OpenCode session database.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencode-basic-sessions
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencode-basic
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: opencode-basic
+  template:
+    metadata:
+      labels:
+        app: opencode-basic
+    spec:
+      automountServiceAccountToken: false
+
+      nodeSelector:
+        kubernetes.io/arch: amd64
+
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: opencode
+          image: registry.internal.example/dev/opencode-workspace:ldap1
+          workingDir: /workspace
+
+          # Use the existing image entrypoint to select Java, Node.js and Python.
+          command: ["/usr/local/bin/dev-run"]
+          args:
+            - /bin/bash
+            - -euc
+            - |
+              if [[ -z "$OPENCODE_PASSWORD" || "$OPENCODE_PASSWORD" == REPLACE_WITH_* ]]; then
+                echo "Set OPENCODE_PASSWORD in opencode-basic-auth before startup." >&2
+                exit 1
+              fi
+              exec opencode serve --hostname 0.0.0.0 --port 4096
+
+          env:
+            - name: JAVA_MAJOR
+              value: "21"
+
+            - name: NODE_MAJOR
+              value: "26"
+
+            - name: VLLM_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-basic-config
+                  key: VLLM_BASE_URL
+
+            - name: QWEN_MODEL_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: opencode-basic-config
+                  key: QWEN_MODEL_ID
+
+          envFrom:
+            - secretRef:
+                name: opencode-basic-auth
+
+          ports:
+            - name: web
+              containerPort: 4096
+
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  curl -fsS -o /dev/null \
+                    -u "opencode:$OPENCODE_PASSWORD" \
+                    http://127.0.0.1:4096/api/info
+            periodSeconds: 15
+            timeoutSeconds: 5
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+
+          volumeMounts:
+            - name: projects
+              mountPath: /workspace
+
+            - name: sessions
+              mountPath: /home/dev/.local/share/opencode
+
+            - name: config
+              mountPath: /home/dev/.config/opencode/opencode.json
+              subPath: opencode.json
+              readOnly: true
+
+      volumes:
+        - name: projects
+          persistentVolumeClaim:
+            claimName: opencode-basic-projects
+
+        - name: sessions
+          persistentVolumeClaim:
+            claimName: opencode-basic-sessions
+
+        - name: config
+          configMap:
+            name: opencode-basic-config
+            items:
+              - key: opencode.json
+                path: opencode.json
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opencode-basic
+spec:
+  selector:
+    app: opencode-basic
+  ports:
+    - name: web
+      port: 4096
+      targetPort: web
+
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: opencode-basic
+spec:
+  to:
+    kind: Service
+    name: opencode-basic
+  port:
+    targetPort: web
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
