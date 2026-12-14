@@ -1,0 +1,23 @@
+ARG BASE_IMAGE=offline-ai-dev:ready
+FROM ${BASE_IMAGE}
+
+USER root
+
+# Allow OpenShift's assigned UID (group 0) to access the installed tools.
+RUN chgrp -R 0 /home/dev && \
+    chmod -R g+rX /home/dev && \
+    install -d -g 0 -m 0770 \
+        /home/dev/.config \
+        /home/dev/.config/opencode \
+        /home/dev/.cache \
+        /home/dev/.local/state \
+        /home/dev/.local/share/opencode \
+        /home/dev/.m2 \
+        /home/dev/.npm \
+        /home/dev/.gradle && \
+    chgrp 0 /workspace && \
+    chmod g+rwx /workspace
+
+# Restore the existing non-root image user. OpenShift assigns the pod UID.
+USER 1000
+WORKDIR /workspace
