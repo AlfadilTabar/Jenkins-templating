@@ -1,0 +1,1 @@
+jq 'select(any(.credentials[]?.apiProducts[]?.apiproduct | strings; startswith("SSS")))' input.json > output.json
