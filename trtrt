@@ -1,0 +1,12 @@
+jq -r '
+  select(
+    .status == "approved"
+    and
+    any(.attributes[]?; .name == "IB")
+    and
+    any(.credentials[]?.apiProducts[]?;
+      .status == "approved" and
+      (.apiproduct // "" | startswith("SSS"))
+    )
+  ) | .name
+' input.json
