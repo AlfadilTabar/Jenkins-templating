@@ -1,0 +1,16 @@
+jq -r '
+  select(
+    .status == "approved"
+    and
+    any(.credentials[]?.apiProducts[]?;
+      .status == "approved" and
+      (.apiproduct // "" | startswith("SSS"))
+    )
+  )
+  | [
+      .name,
+      ([.attributes[]? | select(.name == "ip") | .value]
+       | if length > 0 then join(",") else "NO_IP" end)
+    ]
+  | @csv
+' input.json > output.csv
